@@ -1,4 +1,13 @@
-import { EllipsisIcon, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import {
+  EllipsisIcon,
+  LoaderCircleIcon,
+  LogOutIcon,
+  SettingsIcon,
+  UserIcon,
+} from "lucide-react";
 
 import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,11 +21,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth-client";
 
 type ProfileCardProps = {
   name: string;
   role: string;
   initials: string;
+  email?: string;
   online?: boolean;
 };
 
@@ -24,8 +35,18 @@ export default function ProfileCard({
   name,
   role,
   initials,
+  email,
   online = true,
 }: ProfileCardProps) {
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    await authClient.signOut();
+    // Recarga completa para limpiar cualquier estado de UI cacheado.
+    window.location.replace("/sign-in");
+  }
+
   return (
     <Card size="sm" className="p-2">
       <div className="flex items-center gap-2.5">
@@ -55,6 +76,11 @@ export default function ProfileCard({
               <DropdownMenuLabel>
                 <span className="block truncate">{name}</span>
                 <span className="block truncate font-normal">{role}</span>
+                {email && (
+                  <span className="block truncate font-normal text-muted-foreground">
+                    {email}
+                  </span>
+                )}
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -69,8 +95,16 @@ export default function ProfileCard({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive">
-              <LogOutIcon />
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={signingOut}
+              onClick={handleSignOut}
+            >
+              {signingOut ? (
+                <LoaderCircleIcon className="animate-spin" />
+              ) : (
+                <LogOutIcon />
+              )}
               Cerrar sesión
             </DropdownMenuItem>
           </DropdownMenuContent>

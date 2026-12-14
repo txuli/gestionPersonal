@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { HouseIcon, UsersIcon } from "lucide-react";
+import { HouseIcon, ShieldCheckIcon, UsersIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const icons = {
   home: HouseIcon,
   users: UsersIcon,
+  shield: ShieldCheckIcon,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIconName = keyof typeof icons;

@@ -1,5 +1,10 @@
 import PersonnelBoard from "@/app/components/personnel/personnel-board";
+import { requireSession } from "@/lib/session";
 
-export default function PersonnelPage() {
+export const instant = false;
+
+export default async function PersonnelPage() {
+  await requireSession();
+
   return <PersonnelBoard />;
 }

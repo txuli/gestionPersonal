@@ -12,6 +12,14 @@ type NavItem = {
   href: string;
 };
 
+type SideBarProps = {
+  user: {
+    name: string;
+    email: string;
+    role?: string | null;
+  };
+};
+
 const navItems: NavItem[] = [
   {
     icon: "home",
@@ -27,8 +35,35 @@ const navItems: NavItem[] = [
   },
 ];
 
-export default function SideBar() {
+const adminNavItem: NavItem = {
+  icon: "shield",
+  title: "Usuarios",
+  description: "Cuentas y accesos",
+  href: "/usuarios",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Administrador",
+  user: "Equipo",
+  staff: "Equipo",
+};
+
+function getInitials(name: string) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+
+  return initials || "?";
+}
+
+export default function SideBar({ user }: SideBarProps) {
   const pathname = usePathname();
+  const items =
+    user.role === "admin" ? [...navItems, adminNavItem] : navItems;
 
   return (
     <aside className="flex h-screen w-1/6 min-w-56 shrink-0 flex-col justify-between gap-4 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
@@ -37,7 +72,7 @@ export default function SideBar() {
           Secciones
         </p>
 
-        {navItems.map((item) => (
+        {items.map((item) => (
           <NavCard
             key={item.href}
             {...item}
@@ -50,7 +85,12 @@ export default function SideBar() {
         ))}
       </nav>
 
-      <ProfileCard name="Asier" role="Cuenta personal" initials="A" />
+      <ProfileCard
+        name={user.name}
+        email={user.email}
+        role={ROLE_LABELS[user.role ?? "staff"] ?? "Equipo"}
+        initials={getInitials(user.name)}
+      />
     </aside>
   );
 }
