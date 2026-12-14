@@ -1,0 +1,135 @@
+// Esquema de base de datos de personal-panel.
+// Las tablas de Better Auth se modelan aquí para que `prisma db push` no las
+// elimine, pero las crea/actualiza Better Auth con `pnpm dlx auth@latest migrate`.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// --- Better Auth (gestionadas por Better Auth) ---
+
+model account {
+  id                    String    @id @db.VarChar(36)
+  accountId             String    @db.Text
+  providerId            String    @db.Text
+  userId                String    @db.VarChar(36)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime? @db.Timestamp(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamp(3)
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt             DateTime  @db.Timestamp(3)
+
+  @@index([userId])
+}
+
+model session {
+  id             String   @id @db.VarChar(36)
+  expiresAt      DateTime @db.Timestamp(3)
+  token          String   @unique(map: "token") @db.VarChar(255)
+  createdAt      DateTime @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime @db.Timestamp(3)
+  ipAddress      String?  @db.Text
+  userAgent      String?  @db.Text
+  userId         String   @db.VarChar(36)
+  impersonatedBy String?  @db.Text
+
+  @@index([userId])
+}
+
+model user {
+  id            String    @id @db.VarChar(36)
+  name          String    @db.VarChar(255)
+  email         String    @unique(map: "email") @db.VarChar(255)
+  emailVerified Boolean
+  image         String?   @db.Text
+  createdAt     DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt     DateTime  @default(now()) @db.Timestamp(3)
+  role          String?   @db.Text
+  banned        Boolean?  @default(false)
+  banReason     String?   @db.Text
+  banExpires    DateTime? @db.Timestamp(3)
+}
+
+model verification {
+  id         String   @id @db.VarChar(36)
+  identifier String   @db.VarChar(255)
+  value      String   @db.Text
+  expiresAt  DateTime @db.Timestamp(3)
+  createdAt  DateTime @default(now()) @db.Timestamp(3)
+  updatedAt  DateTime @default(now()) @db.Timestamp(3)
+
+  @@index([identifier])
+}
+
+// --- Planificación de turnos ---
+
+enum Shift {
+  morning
+  afternoon
+  night
+}
+
+/// Trabajadores del equipo.
+model Worker {
+  id        String   @id @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  role      String   @default("Sin rol") @db.VarChar(100)
+  color     Int      @default(0) @db.UnsignedTinyInt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  skills      WorkerSkill[]
+  assignments Assignment[]
+
+  @@index([name], map: "idx_workers_name")
+  @@map("workers")
+}
+
+/// Catálogo de skills (una fila por nombre distinto).
+model Skill {
+  id   Int    @id @default(autoincrement()) @db.UnsignedInt
+  name String @unique(map: "uq_skills_name") @db.VarChar(100)
+
+  workers WorkerSkill[]
+
+  @@map("skills")
+}
+
+/// Relación N:M trabajador <-> skill (la tiene o no la tiene).
+model WorkerSkill {
+  workerId String @map("worker_id") @db.VarChar(64)
+  skillId  Int    @map("skill_id") @db.UnsignedInt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  skill  Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([workerId, skillId])
+  @@index([skillId], map: "idx_worker_skills_skill")
+  @@map("worker_skills")
+}
+
+/// Turnos asignados: un trabajador como máximo una vez por día.
+model Assignment {
+  id        String   @id @db.VarChar(64)
+  workerId  String   @map("worker_id") @db.VarChar(64)
+  workDate  DateTime @map("work_date") @db.Date
+  shift     Shift
+  position  String?  @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([workerId, workDate], map: "uq_assignments_worker_date")
+  @@index([workDate, shift], map: "idx_assignments_date_shift")
+  @@map("assignments")
+}
