@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 
 import { schedulerRepository } from "@/lib/scheduler/data";
 import { WORKER_COLOR_CLASSES } from "@/lib/scheduler/types";
-import type { Assignment, ShiftKey, Skill, Worker } from "@/lib/scheduler/types";
+import type { Assignment, ShiftKey, Worker } from "@/lib/scheduler/types";
 
 type SchedulerContextValue = {
   ready: boolean;
@@ -20,13 +20,19 @@ type SchedulerContextValue = {
   assignments: Assignment[];
   assignmentsFor: (dateKey: string, shift: ShiftKey) => Assignment[];
   workerById: (workerId: string) => Worker | undefined;
-  addWorker: (name: string, role: string, skills?: Skill[]) => void;
+  addWorker: (name: string, role: string, skills?: string[]) => void;
   updateWorker: (worker: Worker) => void;
   removeWorker: (workerId: string) => void;
   toggleAssignment: (
     dateKey: string,
     shift: ShiftKey,
     workerId: string
+  ) => void;
+  setAssignmentPosition: (
+    dateKey: string,
+    shift: ShiftKey,
+    workerId: string,
+    position: string | null
   ) => void;
 };
 
@@ -91,7 +97,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
   );
 
   const addWorker = useCallback(
-    (name: string, role: string, skills: Skill[] = []) => {
+    (name: string, role: string, skills: string[] = []) => {
       const trimmedName = name.trim();
       if (!trimmedName) return;
 
@@ -161,6 +167,27 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
     [assignments]
   );
 
+  const setAssignmentPosition = useCallback(
+    (
+      dateKey: string,
+      shift: ShiftKey,
+      workerId: string,
+      position: string | null
+    ) => {
+      const nextAssignments = assignments.map((assignment) =>
+        assignment.date === dateKey &&
+        assignment.shift === shift &&
+        assignment.workerId === workerId
+          ? { ...assignment, position: position ?? undefined }
+          : assignment
+      );
+
+      setAssignments(nextAssignments);
+      void schedulerRepository.saveAssignments(nextAssignments);
+    },
+    [assignments]
+  );
+
   const value = useMemo<SchedulerContextValue>(
     () => ({
       ready,
@@ -172,6 +199,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
       updateWorker,
       removeWorker,
       toggleAssignment,
+      setAssignmentPosition,
     }),
     [
       ready,
@@ -183,6 +211,7 @@ export function SchedulerProvider({ children }: { children: ReactNode }) {
       updateWorker,
       removeWorker,
       toggleAssignment,
+      setAssignmentPosition,
     ]
   );
 

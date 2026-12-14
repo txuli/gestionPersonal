@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   CalendarDaysIcon,
+  CheckIcon,
+  ChevronDownIcon,
   PlusIcon,
   SearchIcon,
   UserRoundIcon,
@@ -21,16 +23,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatDayLong, initials, toDateKey } from "@/lib/scheduler/date";
 import {
   SHIFTS,
+  SHIFT_POSITIONS,
   WORKER_COLOR_CLASSES,
   type ShiftDefinition,
   type Worker,
@@ -38,17 +43,15 @@ import {
 import { useScheduler } from "./scheduler-provider";
 
 const skillSummary = (worker: Worker, limit = 2) =>
-  worker.skills
-    .slice(0, limit)
-    .map((skill) => skill.name)
-    .join(" · ");
+  worker.skills.slice(0, limit).join(" · ");
 
-type WorkerAvatarProps = {
+function WorkerAvatar({
+  worker,
+  className,
+}: {
   worker: Worker;
   className?: string;
-};
-
-function WorkerAvatar({ worker, className }: WorkerAvatarProps) {
+}) {
   return (
     <span
       className={cn(
@@ -62,11 +65,17 @@ function WorkerAvatar({ worker, className }: WorkerAvatarProps) {
   );
 }
 
+type AssignedEntry = {
+  worker: Worker;
+  position?: string;
+};
+
 type ShiftSectionProps = {
   shift: ShiftDefinition;
-  assigned: Worker[];
+  assigned: AssignedEntry[];
   available: Worker[];
   onToggle: (workerId: string) => void;
+  onSetPosition: (workerId: string, position: string | null) => void;
 };
 
 function ShiftSection({
@@ -74,9 +83,10 @@ function ShiftSection({
   assigned,
   available,
   onToggle,
+  onSetPosition,
 }: ShiftSectionProps) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const normalizedQuery = query.trim().toLowerCase();
   const matches = available.filter((worker) => {
@@ -85,7 +95,7 @@ function ShiftSection({
       worker.name.toLowerCase().includes(normalizedQuery) ||
       worker.role.toLowerCase().includes(normalizedQuery) ||
       worker.skills.some((skill) =>
-        skill.name.toLowerCase().includes(normalizedQuery)
+        skill.toLowerCase().includes(normalizedQuery)
       )
     );
   });
@@ -103,72 +113,68 @@ function ShiftSection({
           {assigned.length}
         </Badge>
 
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="outline"
-                size="xs"
-                aria-label={`Asignar en el turno de ${shift.label}`}
-              />
-            }
-          >
-            <PlusIcon />
-            Asignar
-          </PopoverTrigger>
-
-          <PopoverContent align="end" className="w-72 p-0">
-            <div className="border-b p-2">
-              <div className="relative">
-                <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Nombre, rol o skill"
-                  className="h-8 pl-7 text-xs"
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            <div className="max-h-60 overflow-y-auto p-1">
-              {matches.length === 0 ? (
-                <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                  {available.length === 0
-                    ? "Todo el equipo ya está en este turno."
-                    : "Sin coincidencias."}
-                </p>
-              ) : (
-                matches.map((worker) => (
-                  <button
-                    key={worker.id}
-                    type="button"
-                    onClick={() => {
-                      onToggle(worker.id);
-                      setQuery("");
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                  >
-                    <WorkerAvatar worker={worker} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">
-                        {worker.name}
-                      </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {worker.role}
-                        {worker.skills.length > 0
-                          ? ` · ${skillSummary(worker)}`
-                          : ""}
-                      </span>
-                    </span>
-                    <PlusIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                ))
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <Button
+          variant="outline"
+          size="xs"
+          aria-expanded={pickerOpen}
+          aria-label={`Asignar en el turno de ${shift.label}`}
+          onClick={() => setPickerOpen((current) => !current)}
+        >
+          <PlusIcon className={cn("transition-transform", pickerOpen && "rotate-45")} />
+          {pickerOpen ? "Cerrar" : "Asignar"}
+        </Button>
       </header>
+
+      {pickerOpen && (
+        <div className="border-b bg-muted/20 p-2">
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Nombre, rol o skill"
+              className="h-8 pl-7 text-xs"
+              autoFocus
+            />
+          </div>
+
+          <div className="mt-2 max-h-40 overflow-y-auto">
+            {matches.length === 0 ? (
+              <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                {available.length === 0
+                  ? "El resto del equipo ya tiene turno ese día."
+                  : "Sin coincidencias."}
+              </p>
+            ) : (
+              matches.map((worker) => (
+                <button
+                  key={worker.id}
+                  type="button"
+                  onClick={() => {
+                    onToggle(worker.id);
+                    setQuery("");
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <WorkerAvatar worker={worker} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">
+                      {worker.name}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {worker.role}
+                      {worker.skills.length > 0
+                        ? ` · ${skillSummary(worker)}`
+                        : ""}
+                    </span>
+                  </span>
+                  <PlusIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="p-1">
         {assigned.length === 0 ? (
@@ -177,7 +183,7 @@ function ShiftSection({
           </p>
         ) : (
           <ul className="flex flex-col">
-            {assigned.map((worker) => (
+            {assigned.map(({ worker, position }) => (
               <li
                 key={worker.id}
                 className="flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50"
@@ -192,6 +198,49 @@ function ShiftSection({
                       : ""}
                   </p>
                 </div>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        className={cn(
+                          "shrink-0 gap-1",
+                          !position && "text-muted-foreground"
+                        )}
+                        aria-label={`Posición de ${worker.name} en el turno de ${shift.label}`}
+                      />
+                    }
+                  >
+                    {position ?? "Posición"}
+                    <ChevronDownIcon className="size-3" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    {SHIFT_POSITIONS.map((option) => (
+                      <DropdownMenuItem
+                        key={option}
+                        onClick={() => onSetPosition(worker.id, option)}
+                      >
+                        {option}
+                        {position === option && (
+                          <CheckIcon className="ml-auto" />
+                        )}
+                      </DropdownMenuItem>
+                    ))}
+                    {position && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onSetPosition(worker.id, null)}
+                        >
+                          Quitar posición
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -218,8 +267,13 @@ export default function DayScheduleDialog({
   date,
   onOpenChange,
 }: DayScheduleDialogProps) {
-  const { workers, assignmentsFor, workerById, toggleAssignment } =
-    useScheduler();
+  const {
+    workers,
+    assignmentsFor,
+    workerById,
+    toggleAssignment,
+    setAssignmentPosition,
+  } = useScheduler();
 
   if (!date) return null;
 
@@ -227,6 +281,13 @@ export default function DayScheduleDialog({
   const total = SHIFTS.reduce(
     (sum, shift) => sum + assignmentsFor(dateKey, shift.key).length,
     0
+  );
+  const dayAssignedIds = new Set(
+    SHIFTS.flatMap((shift) =>
+      assignmentsFor(dateKey, shift.key).map(
+        (assignment) => assignment.workerId
+      )
+    )
   );
 
   return (
@@ -238,7 +299,8 @@ export default function DayScheduleDialog({
             {formatDayLong(date)}
           </DialogTitle>
           <DialogDescription>
-            Asigna quién cubre cada turno. Solo se muestra el equipo asignado.
+            Asigna quién cubre cada turno. Cada persona solo puede tener un
+            turno por día.
           </DialogDescription>
         </DialogHeader>
 
@@ -259,16 +321,17 @@ export default function DayScheduleDialog({
         ) : (
           <div className="-mx-1 flex max-h-[58vh] flex-col gap-2.5 overflow-y-auto px-1">
             {SHIFTS.map((shift) => {
-              const assignedIds = new Set(
-                assignmentsFor(dateKey, shift.key).map(
-                  (assignment) => assignment.workerId
-                )
-              );
-              const assigned = workers.filter((worker) =>
-                assignedIds.has(worker.id)
-              );
+              const assigned: AssignedEntry[] = assignmentsFor(
+                dateKey,
+                shift.key
+              ).flatMap((assignment) => {
+                const worker = workerById(assignment.workerId);
+                return worker
+                  ? [{ worker, position: assignment.position }]
+                  : [];
+              });
               const available = workers.filter(
-                (worker) => !assignedIds.has(worker.id)
+                (worker) => !dayAssignedIds.has(worker.id)
               );
 
               return (
@@ -279,6 +342,14 @@ export default function DayScheduleDialog({
                   available={available}
                   onToggle={(workerId) =>
                     toggleAssignment(dateKey, shift.key, workerId)
+                  }
+                  onSetPosition={(workerId, position) =>
+                    setAssignmentPosition(
+                      dateKey,
+                      shift.key,
+                      workerId,
+                      position
+                    )
                   }
                 />
               );
