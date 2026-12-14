@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
   UsersIcon,
 } from "lucide-react";
 
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { formatMonthYear, toDateKey } from "@/lib/scheduler/date";
 import { SHIFTS } from "@/lib/scheduler/types";
 import DayScheduleDialog from "./day-schedule-dialog";
+import ExportWeekDialog from "./export-week-dialog";
 import MonthCalendar from "./month-calendar";
 import { useScheduler } from "./scheduler-provider";
 
@@ -41,6 +43,7 @@ function ScheduleBoardContent() {
   const { ready, workers, assignments } = useScheduler();
   const [month, setMonth] = useState<Date | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
 
   // Reading the clock during render is not allowed during prerendering, so the
   // current month is resolved after mount. The skeleton covers that first paint.
@@ -90,6 +93,15 @@ function ScheduleBoardContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setExportOpen(true)}
+            >
+              <DownloadIcon />
+              Exportar
+            </Button>
+
             <Link
               href="/personal"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -171,6 +183,10 @@ function ScheduleBoardContent() {
           if (!open) setSelectedDay(null);
         }}
       />
+
+      {exportOpen && (
+        <ExportWeekDialog open onOpenChange={setExportOpen} />
+      )}
     </main>
   );
 }
